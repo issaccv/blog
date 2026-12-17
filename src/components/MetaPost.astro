@@ -6,14 +6,15 @@ import { pageTitle } from "@/lib/content"
 type Props = {
   post: CollectionEntry<"blog">
   canonical?: string | undefined
+  authors?: CollectionEntry<"authors">[] | undefined
 }
 
-const { post, canonical: canonicalPath } = Astro.props
+const { post, canonical: canonicalPath, authors } = Astro.props
 const { title, description, date, image } = post.data
 
 const base = Astro.site ?? new URL(Astro.url.origin)
-const authors = await getEntries(post.data.authors)
-const authorNames = authors.map((author) => author.data.name)
+const resolvedAuthors = authors ?? (await getEntries(post.data.authors))
+const authorNames = resolvedAuthors.map((author) => author.data.name)
 const url = new URL(Astro.url.pathname, base)
 const canonical = new URL(canonicalPath ?? Astro.url.pathname, base)
 const ogImage = image

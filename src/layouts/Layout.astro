@@ -20,9 +20,12 @@ import MetaHead from "@/components/MetaHead.astro"
 import Sidebar from "@/components/Sidebar.astro"
 import { SITE } from "@/consts"
 
-type Props = { crumbs?: { label: string; href: string }[] }
+type Props = {
+  crumbs?: { label: string; href: string }[] | undefined
+  noPrefetch?: boolean | undefined
+}
 
-const { crumbs } = Astro.props
+const { crumbs, noPrefetch } = Astro.props
 ---
 
 <html lang={SITE.locale} dir={SITE.dir}>
@@ -30,29 +33,30 @@ const { crumbs } = Astro.props
     <slot name="head" />
   </MetaHead>
   <body>
-    <page-grid>
-      <page-header>
-        <page-nav>
-          <Sidebar crumbs={crumbs}
+    <a class="skip-link" href="#main">跳至正文</a>
+    <div class="page-grid">
+      <div class="page-header">
+        <div class="page-nav">
+          <Sidebar crumbs={crumbs} noPrefetch={noPrefetch}
             ><slot name="actions" slot="actions" /></Sidebar
           >
-        </page-nav>
+        </div>
         {Astro.slots.has("toc") && (
-          <page-toc>
+          <div class="page-toc">
             <slot name="toc" />
-          </page-toc>
+          </div>
         )}
-      </page-header>
-      <page-content>
-        <main><slot /></main>
-        <page-footer><Footer /></page-footer>
-      </page-content>
-    </page-grid>
+      </div>
+      <div class="page-content">
+        <main id="main" tabindex="-1"><slot /></main>
+        <div class="page-footer"><Footer /></div>
+      </div>
+    </div>
   </body>
 </html>
 
 <style>
-  page-grid {
+  .page-grid {
     position: relative;
     isolation: isolate;
     display: grid;
@@ -71,7 +75,7 @@ const { crumbs } = Astro.props
     }
   }
 
-  page-header {
+  .page-header {
     display: contents;
 
     @media (width < 64rem) {
@@ -85,7 +89,7 @@ const { crumbs } = Astro.props
     }
   }
 
-  page-nav {
+  .page-nav {
     display: block;
     min-width: 0;
     grid-column: 1 / 3;
@@ -99,7 +103,7 @@ const { crumbs } = Astro.props
     }
   }
 
-  page-toc {
+  .page-toc {
     display: block;
     min-width: 0;
     grid-column: 10 / 13;
@@ -113,7 +117,7 @@ const { crumbs } = Astro.props
     }
   }
 
-  page-content {
+  .page-content {
     display: flex;
     flex-direction: column;
     grid-column: 3 / 10;
@@ -125,7 +129,7 @@ const { crumbs } = Astro.props
       flex: 1;
     }
 
-    page-footer {
+    .page-footer {
       display: block;
       margin-block-start: var(--space-xl);
     }

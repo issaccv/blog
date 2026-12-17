@@ -3,39 +3,61 @@ import type { CollectionEntry } from "astro:content"
 import BlogCard from "@/components/BlogCard.astro"
 import MetaPage from "@/components/MetaPage.astro"
 import Layout from "@/layouts/Layout.astro"
-import { getTags } from "@/lib/content"
+import { getAuthorMap, getTags, resolvePostAuthors } from "@/lib/content"
 
 export async function getStaticPaths() {
-  const tags = await getTags()
+  const [tags, authorMap] = await Promise.all([getTags(), getAuthorMap()])
   return [...tags].map(([tag, posts]) => ({
     params: { id: tag },
-    props: { tag, posts },
+    props: {
+      tag,
+      posts: posts.map((post) => ({
+        post,
+        authors: resolvePostAuthors(post, authorMap),
+      })),
+    },
   }))
 }
 
-type Props = { tag: string; posts: CollectionEntry<"blog">[] }
+type Props = {
+  tag: string
+  posts: {
+    post: CollectionEntry<"blog">
+    authors: CollectionEntry<"authors">[]
+  }[]
+}
 
 const { tag, posts } = Astro.props
 ---
 
 <Layout
   crumbs={[
-    { label: "Tags", href: "/tags" },
+    { label: "标签", href: "/tags" },
     { label: `#${tag}`, href: `/tags/${tag}` },
   ]}
 >
   <MetaPage
     slot="head"
-    title={`Posts tagged "${tag}"`}
-    description={`A collection of posts tagged with ${tag}.`}
+    title={`标签「${tag}」的文章`}
+    description={`包含标签「${tag}」的文章合集。`}
     noindex
   />
+  <h1>#{tag}</h1>
   <ul>
-    {posts.map((post) => <BlogCard post={post} />)}
+    {posts.map(({ post, authors }) => (
+      <BlogCard post={post} authors={authors} />
+    ))}
   </ul>
 </Layout>
 
 <style>
+  h1 {
+    font-size: var(--step-2);
+    line-height: calc(var(--leading-offset) + 1em);
+    font-weight: var(--font-weight-medium);
+    margin-block-end: var(--space-m);
+  }
+
   ul {
     display: flex;
     flex-direction: column;

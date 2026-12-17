@@ -4,9 +4,12 @@ import ThemeToggle from "@/components/ThemeToggle.astro"
 import { NAVIGATION, SITE } from "@/consts"
 import { normalizePath } from "@/lib/utils"
 
-type Props = { crumbs?: { label: string; href: string }[] | undefined }
+type Props = {
+  crumbs?: { label: string; href: string }[] | undefined
+  noPrefetch?: boolean | undefined
+}
 
-const { crumbs = [] } = Astro.props
+const { crumbs = [], noPrefetch = false } = Astro.props
 const pathname = normalizePath(Astro.url.pathname) || "/"
 const section = NAVIGATION.find(
   ({ href }) => pathname === href || pathname.startsWith(`${href}/`),
@@ -14,12 +17,12 @@ const section = NAVIGATION.find(
 ---
 
 <aside data-bar>
-  <sidebar-inner>
-    <a href="/" aria-label={SITE.title}>
-      <Logo />
+  <div class="sidebar-inner">
+    <a class="sidebar-brand" href="/" aria-label={SITE.title}>
+      <Logo aria-hidden="true" />
       <span>{SITE.title}</span>
     </a>
-    <nav>
+    <nav aria-label="主导航">
       <ul>
         {NAVIGATION.map((item) => (
           <li>
@@ -32,7 +35,7 @@ const section = NAVIGATION.find(
             {item === section &&
               crumbs.length > 0 &&
               pathname !== item.href && (
-                <ul>
+                <ul data-series-crumbs>
                   {crumbs.map((crumb, i) => (
                     <li data-depth={i ? 1 : undefined}>
                       <a
@@ -40,6 +43,7 @@ const section = NAVIGATION.find(
                         aria-current={
                           i === crumbs.length - 1 ? "page" : undefined
                         }
+                        data-astro-prefetch={noPrefetch ? "false" : undefined}
                       >
                         {crumb.label}
                       </a>
@@ -55,6 +59,7 @@ const section = NAVIGATION.find(
               <a
                 href={crumb.href}
                 aria-current={i === crumbs.length - 1 ? "page" : undefined}
+                data-astro-prefetch={noPrefetch ? "false" : undefined}
               >
                 {crumb.label}
               </a>
@@ -62,64 +67,25 @@ const section = NAVIGATION.find(
           ))}
       </ul>
     </nav>
-  </sidebar-inner>
-  <sidebar-toggle>
+  </div>
+  <div class="sidebar-toggle">
     <ThemeToggle />
     <slot name="actions" />
-  </sidebar-toggle>
+  </div>
 </aside>
 
 <style>
   aside {
-    position: sticky;
-    top: var(--page-offset-top);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     height: calc(100svh - var(--page-offset-top) - var(--page-offset-bottom));
 
     @media (width < 64rem) {
-      position: static;
       height: auto;
       flex-direction: row;
       align-items: center;
       gap: var(--space-s);
-    }
-  }
-
-  sidebar-inner {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2xs);
-
-    > a {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      width: fit-content;
-      font-weight: var(--font-weight-medium);
-      font-size: var(--step-0);
-      color: var(--foreground);
-      text-decoration-line: none;
-
-      svg {
-        inline-size: 1.125rem;
-        block-size: 1.125rem;
-        flex-shrink: 0;
-      }
-
-      @media (width < 26rem) {
-        span {
-          display: none;
-        }
-      }
-    }
-
-    @media (width < 64rem) {
-      flex: 1;
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
     }
   }
 
@@ -171,7 +137,43 @@ const section = NAVIGATION.find(
     }
   }
 
-  sidebar-toggle {
+  .sidebar-inner {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2xs);
+
+    .sidebar-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      width: fit-content;
+      font-weight: var(--font-weight-medium);
+      font-size: var(--step-0);
+      color: var(--foreground);
+      text-decoration-line: none;
+
+      svg {
+        inline-size: 1.125rem;
+        block-size: 1.125rem;
+        flex-shrink: 0;
+      }
+
+      @media (width < 26rem) {
+        span {
+          display: none;
+        }
+      }
+    }
+
+    @media (width < 64rem) {
+      flex: 1;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+  }
+
+  .sidebar-toggle {
     display: flex;
     align-items: center;
     margin-inline-start: -0.5rem;
@@ -182,3 +184,53 @@ const section = NAVIGATION.find(
     }
   }
 </style>
+
+<script>
+  type SeriesChangeDetail = {
+    url: string
+    label: string
+    isRoot: boolean
+  }
+
+  const list = document.querySelector<HTMLUListElement>("[data-series-crumbs]")
+  if (list) {
+    const parentLink = list.querySelector<HTMLAnchorElement>("a")
+    let crumb = list.querySelector<HTMLElement>('li[data-depth="1"]')
+    if (!crumb) {
+      crumb = document.createElement("li")
+      crumb.dataset.depth = "1"
+      crumb.hidden = true
+      const link = document.createElement("a")
+      link.setAttribute("data-astro-prefetch", "false")
+      crumb.append(link)
+      list.append(crumb)
+    }
+    const crumbLink = crumb.querySelector<HTMLAnchorElement>("a")
+
+    document.addEventListener("blog:series-change", (event) => {
+      if (
+        !(event instanceof CustomEvent) ||
+        !parentLink ||
+        !crumb ||
+        !crumbLink
+      ) {
+        return
+      }
+      const { url, label, isRoot } = event.detail as SeriesChangeDetail
+      if (isRoot) {
+        crumb.hidden = true
+        crumbLink.removeAttribute("aria-current")
+        parentLink.setAttribute("aria-current", "page")
+        parentLink.setAttribute("data-astro-prefetch", "false")
+        return
+      }
+      crumb.hidden = false
+      crumbLink.href = url
+      crumbLink.textContent = label
+      crumbLink.setAttribute("aria-current", "page")
+      crumbLink.setAttribute("data-astro-prefetch", "false")
+      parentLink.setAttribute("data-astro-prefetch", "false")
+      parentLink.removeAttribute("aria-current")
+    })
+  }
+</script>

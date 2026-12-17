@@ -47,8 +47,6 @@
 }
 
 html {
-  scrollbar-gutter: stable both-edges;
-
   @media (width < 64rem) {
     --bar-nav-height: calc(2rem + 2 * var(--space-2xs) + 2px);
     --bar-toc-height: 0px;
@@ -58,8 +56,34 @@ html {
       var(--space-2xs)
     );
 
-    &:has(page-toc) {
+    &:has([data-toc]) {
       --bar-toc-height: calc(1.5 * var(--step--1) + 2 * var(--space-2xs) + 2px);
     }
+  }
+}
+
+.skip-link {
+  position: fixed;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+
+  &:focus-visible {
+    inset-block-start: var(--space-xs);
+    inset-inline-start: var(--space-xs);
+    z-index: 100;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+    padding: var(--space-2xs) var(--space-s);
+    border-radius: var(--radius-md);
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    font-size: var(--step--1);
+    font-weight: var(--font-weight-medium);
+    text-decoration: none;
   }
 }

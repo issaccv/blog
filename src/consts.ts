@@ -5,7 +5,7 @@ import RSS from "@/assets/icons/rss.svg"
 
 export const SITE = {
   title: "issacc Blog",
-  description: "Anything about AI, Python and HomeLab",
+  description: "关于 AI、Python 与 HomeLab 的技术笔记",
   locale: "zh-CN",
   dir: "ltr",
   defaultPageImage: "/static/opengraph-image.png",
@@ -14,15 +14,15 @@ export const SITE = {
 } as const
 
 export const NAVIGATION = [
-  { href: "/blog", label: "Blog" },
-  { href: "/authors", label: "Authors" },
+  { href: "/blog", label: "文章" },
+  { href: "/authors", label: "作者" },
 ]
 
 export const SOCIALS: { href: string; label: string; icon: SvgComponent }[] = [
   { href: "https://github.com/issaccv", label: "GitHub", icon: GitHub },
   {
     href: "mailto:simple.fowl.qthe+guardmail@mask.me",
-    label: "Email",
+    label: "邮箱",
     icon: Email,
   },
   { href: "/rss.xml", label: "RSS", icon: RSS },

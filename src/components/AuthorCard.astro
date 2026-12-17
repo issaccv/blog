@@ -1,4 +1,5 @@
 ---
+import { Image } from "astro:assets"
 import type { CollectionEntry } from "astro:content"
 import type { SvgComponent } from "astro/types"
 import Email from "@/assets/icons/email.svg"
@@ -9,13 +10,16 @@ import Twitter from "@/assets/icons/twitter.svg"
 import SocialIcons from "@/components/SocialIcons.astro"
 import { normalizePath } from "@/lib/utils"
 
-type Props = { author: CollectionEntry<"authors"> }
+type Props = {
+  author: CollectionEntry<"authors">
+  heading?: boolean | undefined
+}
 
-const { author } = Astro.props
+const { author, heading = false } = Astro.props
 const { name, pronouns, avatar, bio, mail, socials } = author.data
 
 const ICONS: Record<string, { label: string; icon: SvgComponent }> = {
-  website: { label: "Website", icon: Globe },
+  website: { label: "个人网站", icon: Globe },
   github: { label: "GitHub", icon: GitHub },
   twitter: { label: "Twitter", icon: Twitter },
 }
@@ -25,7 +29,7 @@ const links = [
     href,
     ...(ICONS[key] ?? { label: key, icon: Link }),
   })),
-  ...(mail ? [{ href: `mailto:${mail}`, label: "Email", icon: Email }] : []),
+  ...(mail ? [{ href: `mailto:${mail}`, label: "邮箱", icon: Email }] : []),
 ]
 
 const href = `/authors/${author.id}`
@@ -34,20 +38,56 @@ const isCurrent = normalizePath(Astro.url.pathname) === href
 
 <li>
   {isCurrent ? (
-    <img src={avatar} alt={name} width="64" height="64" />
+    typeof avatar === "string" ? (
+      <Image
+        src={avatar}
+        alt=""
+        width={64}
+        height={64}
+        loading="lazy"
+        decoding="async"
+      />
+    ) : (
+      <Image
+        src={avatar}
+        alt=""
+        width={64}
+        height={64}
+        loading="lazy"
+        decoding="async"
+      />
+    )
   ) : (
     <a href={href} tabindex="-1" aria-label={name}>
-      <img src={avatar} alt="" width="64" height="64" />
+      {typeof avatar === "string" ? (
+        <Image
+          src={avatar}
+          alt=""
+          width={64}
+          height={64}
+          loading="lazy"
+          decoding="async"
+        />
+      ) : (
+        <Image
+          src={avatar}
+          alt=""
+          width={64}
+          height={64}
+          loading="lazy"
+          decoding="async"
+        />
+      )}
     </a>
   )}
-  <author-info>
-    <author-name>
-      {isCurrent ? name : <a href={href}>{name}</a>}
-      {pronouns && <author-pronouns>{pronouns}</author-pronouns>}
-    </author-name>
+  <div class="author-info">
+    <div class="author-name">
+      {heading ? <h1>{name}</h1> : isCurrent ? name : <a href={href}>{name}</a>}
+      {pronouns && <span class="author-pronouns">{pronouns}</span>}
+    </div>
     {bio && <p>{bio}</p>}
     {links.length > 0 && <SocialIcons links={links} />}
-  </author-info>
+  </div>
 </li>
 
 <style>
@@ -60,22 +100,28 @@ const isCurrent = normalizePath(Astro.url.pathname) === href
       flex-shrink: 0;
     }
 
-    img {
+    :global(img) {
       flex-shrink: 0;
       border-radius: var(--radius-full);
     }
 
-    author-info {
+    .author-info {
       display: flex;
       flex-direction: column;
 
-      author-name {
+      .author-name {
         font-size: var(--step-1);
         line-height: calc(var(--leading-offset) + 1em);
         font-weight: var(--font-weight-medium);
         margin-block-start: -0.2em;
 
-        author-pronouns {
+        h1 {
+          display: inline;
+          font-size: inherit;
+          font-weight: inherit;
+        }
+
+        .author-pronouns {
           margin-inline-start: var(--space-3xs);
           font-size: var(--step--1);
           font-weight: var(--font-weight-normal);

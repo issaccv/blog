@@ -3,9 +3,16 @@ import BlogCard from "@/components/BlogCard.astro"
 import MetaPage from "@/components/MetaPage.astro"
 import { SITE } from "@/consts"
 import Layout from "@/layouts/Layout.astro"
-import { getPosts } from "@/lib/content"
+import { getAuthorMap, getBlogCatalog, resolvePostAuthors } from "@/lib/content"
 
-const posts = (await getPosts()).slice(0, SITE.featuredPostCount)
+const [{ posts: allPosts }, authorMap] = await Promise.all([
+  getBlogCatalog(),
+  getAuthorMap(),
+])
+const posts = allPosts.slice(0, SITE.featuredPostCount).map((post) => ({
+  post,
+  authors: resolvePostAuthors(post, authorMap),
+}))
 ---
 
 <Layout>
@@ -13,18 +20,20 @@ const posts = (await getPosts()).slice(0, SITE.featuredPostCount)
   <section class="intro">
     <h1>Issacc Blog</h1>
     <p>
-      Welcome! This is my personal blog where I share my thoughts, experiences,
-      and insights on various topics including AI, Python and Homelab.
+      欢迎来到我的个人博客，这里主要记录我在 AI、Python 与 HomeLab
+      等方面的实践与思考。
     </p>
   </section>
   <hr>
   <section class="latest">
-    <h2>Latest posts</h2>
+    <h2>最新文章</h2>
     <ul>
-      {posts.map((post) => <BlogCard post={post} />)}
+      {posts.map(({ post, authors }) => (
+        <BlogCard post={post} authors={authors} />
+      ))}
     </ul>
     <p class="see-all">
-      <a href="/blog">See all posts &rarr;</a>
+      <a href="/blog">查看全部文章 &rarr;</a>
     </p>
   </section>
 </Layout>

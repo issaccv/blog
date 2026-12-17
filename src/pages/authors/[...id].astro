@@ -1,47 +1,60 @@
 ---
-import { type CollectionEntry, getCollection } from "astro:content"
+import type { CollectionEntry } from "astro:content"
 import AuthorCard from "@/components/AuthorCard.astro"
 import BlogCard from "@/components/BlogCard.astro"
 import MetaPage from "@/components/MetaPage.astro"
 import Layout from "@/layouts/Layout.astro"
-import { getPosts } from "@/lib/content"
+import { getAuthorMap, getBlogCatalog, resolvePostAuthors } from "@/lib/content"
 
 export async function getStaticPaths() {
-  const authors = await getCollection("authors")
-  return authors.map((author) => ({
+  const [{ posts: allPosts }, authorMap] = await Promise.all([
+    getBlogCatalog(),
+    getAuthorMap(),
+  ])
+  return [...authorMap.values()].map((author) => ({
     params: { id: author.id },
-    props: { author },
+    props: {
+      author,
+      posts: allPosts
+        .filter((post) => post.data.authors.some((ref) => ref.id === author.id))
+        .map((post) => ({
+          post,
+          authors: resolvePostAuthors(post, authorMap),
+        })),
+    },
   }))
 }
 
-type Props = { author: CollectionEntry<"authors"> }
+type Props = {
+  author: CollectionEntry<"authors">
+  posts: {
+    post: CollectionEntry<"blog">
+    authors: CollectionEntry<"authors">[]
+  }[]
+}
 
-const { author } = Astro.props
+const { author, posts } = Astro.props
 const { name, bio } = author.data
-
-const posts = (await getPosts()).filter((post) =>
-  post.data.authors.some((ref) => ref.id === author.id),
-)
 ---
 
 <Layout crumbs={[{ label: name, href: `/authors/${author.id}` }]}>
-  <MetaPage slot="head" title={`${name} (Author)`} description={bio} noindex />
+  <MetaPage slot="head" title={`${name}（作者）`} description={bio} noindex />
   <header>
     <ul>
-      <AuthorCard author={author} />
+      <AuthorCard author={author} heading />
     </ul>
   </header>
 
   <section>
-    <h2>Posts</h2>
+    <h2>文章</h2>
     {posts.length > 0 ? (
       <ul>
-        {posts.map((post) => (
-          <BlogCard post={post} />
+        {posts.map(({ post, authors }) => (
+          <BlogCard post={post} authors={authors} />
         ))}
       </ul>
     ) : (
-      <p>No posts yet.</p>
+      <p>暂无文章。</p>
     )}
   </section>
 </Layout>

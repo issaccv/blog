@@ -1,4 +1,5 @@
 ---
+import ibmPlexSansWoff2 from "@/assets/fonts/IBMPlexSans-VariableFont_wdth,wght.woff2?url"
 import mapleMonoWoff2 from "@/assets/fonts/MapleMonoNormalNL-Regular.woff2?url"
 import { SITE } from "@/consts"
 ---
@@ -23,12 +24,12 @@ import { SITE } from "@/consts"
 
   <meta
     name="theme-color"
-    content="#0a0a0a"
+    content="#111111"
     media="(prefers-color-scheme: dark)"
   >
   <meta
     name="theme-color"
-    content="#fafafa"
+    content="#fcfcfc"
     media="(prefers-color-scheme: light)"
   >
 
@@ -48,6 +49,13 @@ import { SITE } from "@/consts"
 
   <link
     rel="preload"
+    href={ibmPlexSansWoff2}
+    as="font"
+    type="font/woff2"
+    crossorigin
+  >
+  <link
+    rel="preload"
     href={mapleMonoWoff2}
     as="font"
     type="font/woff2"
@@ -58,8 +66,15 @@ import { SITE } from "@/consts"
   <script is:inline>
     try {
       const theme = localStorage.theme
-      if (theme === "light" || theme === "dark")
+      if (theme === "light" || theme === "dark") {
         document.documentElement.dataset.theme = theme
+        const color = theme === "dark" ? "#111111" : "#fcfcfc"
+        for (const meta of document.querySelectorAll(
+          'meta[name="theme-color"]',
+        )) {
+          meta.setAttribute("content", color)
+        }
+      }
     } catch {}
   </script>
 

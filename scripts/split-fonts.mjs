@@ -46,7 +46,7 @@ const FONT_TASKS = [
         fontFamily: "XWWenkai",
         fontWeight: "400",
         fontStyle: "normal",
-        fontDisplay: "fallback",
+        fontDisplay: "swap",
       },
     },
   },

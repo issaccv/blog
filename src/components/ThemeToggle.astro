@@ -5,44 +5,38 @@ import SunIcon from "@/assets/icons/sun.svg"
 
 <button
   type="button"
-  id="theme-toggle"
   data-icon-button
-  aria-label="Toggle theme"
+  data-theme-toggle
+  aria-label="切换深色模式"
+  aria-pressed="false"
+  title="切换为深色模式"
 >
-  <light-icon><SunIcon /></light-icon>
-  <dark-icon><MoonIcon /></dark-icon>
+  <span data-theme-icon="light"><SunIcon aria-hidden="true" /></span>
+  <span data-theme-icon="dark"><MoonIcon aria-hidden="true" /></span>
 </button>
 
-<style is:global>
-  :root[data-theme="light"] {
-    color-scheme: light;
-  }
-
-  :root[data-theme="dark"] {
-    color-scheme: dark;
-  }
-
-  dark-icon {
+<style>
+  [data-theme-icon="dark"] {
     display: none;
   }
 
-  :root[data-theme="dark"] {
-    light-icon {
+  :global(:root[data-theme="dark"]) {
+    [data-theme-icon="light"] {
       display: none;
     }
 
-    dark-icon {
+    [data-theme-icon="dark"] {
       display: inline;
     }
   }
 
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme]) {
-      light-icon {
+    :global(:root:not([data-theme])) {
+      [data-theme-icon="light"] {
         display: none;
       }
 
-      dark-icon {
+      [data-theme-icon="dark"] {
         display: inline;
       }
     }
@@ -50,17 +44,55 @@ import SunIcon from "@/assets/icons/sun.svg"
 </style>
 
 <script>
-  const toggleTheme = () => {
-    const root = document.documentElement
-    const dark =
-      root.dataset.theme === "dark" ||
-      (!root.dataset.theme &&
-        matchMedia("(prefers-color-scheme: dark)").matches)
-    const theme = dark ? "light" : "dark"
-    root.dataset.theme = theme
-    localStorage.theme = theme
+  const DARK_THEME_COLOR = "#111111"
+  const LIGHT_THEME_COLOR = "#fcfcfc"
+  const darkMedia = matchMedia("(prefers-color-scheme: dark)")
+  const button = document.querySelector<HTMLButtonElement>(
+    "[data-theme-toggle]",
+  )
+
+  const syncThemeColor = (explicitTheme: string | undefined) => {
+    const metas = document.querySelectorAll<HTMLMetaElement>(
+      'meta[name="theme-color"]',
+    )
+    for (const meta of metas) {
+      if (explicitTheme === "dark") {
+        meta.content = DARK_THEME_COLOR
+      } else if (explicitTheme === "light") {
+        meta.content = LIGHT_THEME_COLOR
+      } else {
+        meta.content = meta.media.includes("dark")
+          ? DARK_THEME_COLOR
+          : LIGHT_THEME_COLOR
+      }
+    }
   }
 
-  const button = document.getElementById("theme-toggle")
-  if (button) button.onclick = toggleTheme
+  const syncThemeState = () => {
+    const explicitTheme = document.documentElement.dataset.theme
+    const isDark =
+      explicitTheme === "dark" || (!explicitTheme && darkMedia.matches)
+    if (button) {
+      button.setAttribute("aria-pressed", String(isDark))
+      button.title = isDark ? "切换为浅色模式" : "切换为深色模式"
+    }
+    syncThemeColor(explicitTheme)
+  }
+
+  const toggleTheme = () => {
+    const root = document.documentElement
+    const isDark =
+      root.dataset.theme === "dark" ||
+      (!root.dataset.theme && darkMedia.matches)
+    const theme = isDark ? "light" : "dark"
+    root.dataset.theme = theme
+    try {
+      localStorage.setItem("theme", theme)
+    } catch {}
+    syncThemeState()
+  }
+
+  button?.addEventListener("click", toggleTheme)
+  darkMedia.addEventListener("change", syncThemeState)
+  syncThemeState()
 </script>

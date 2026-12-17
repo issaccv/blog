@@ -1,7 +1,7 @@
 ---
 import ArrowUp from "@/assets/icons/arrow-up.svg"
 
-type Props = { floating?: boolean }
+type Props = { floating?: boolean | undefined }
 
 const { floating } = Astro.props
 ---
@@ -11,9 +11,9 @@ const { floating } = Astro.props
   data-icon-button
   data-scroll-top
   data-floating={floating || undefined}
-  aria-label="Scroll to top"
+  aria-label="返回顶部"
 >
-  <ArrowUp />
+  <ArrowUp aria-hidden="true" />
 </button>
 
 <style>
@@ -51,6 +51,8 @@ const { floating } = Astro.props
 </style>
 
 <script>
+  import { onScrollRaf } from "@/lib/utils"
+
   const buttons = [
     ...document.querySelectorAll<HTMLElement>("[data-scroll-top]"),
   ]
@@ -60,11 +62,15 @@ const { floating } = Astro.props
     for (const button of buttons) button.toggleAttribute("data-visible", past)
   }
 
-  addEventListener("scroll", update, { passive: true })
+  onScrollRaf(update)
   update()
 
   document.addEventListener("click", (event) => {
-    if ((event.target as Element).closest("[data-scroll-top]"))
+    if (
+      event.target instanceof Element &&
+      event.target.closest("[data-scroll-top]")
+    ) {
       window.scrollTo({ top: 0 })
+    }
   })
 </script>

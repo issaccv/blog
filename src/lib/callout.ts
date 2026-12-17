@@ -52,27 +52,24 @@ export const calloutDirective = defineMdastPlugin({
     const icon = icons[iconName]
     if (!icon) return
 
+    const label = isLabel ? ctx.textContent(first).trim() : ""
+    const titleNode = label
+      ? h("span", [title, h("span", ` (${label})`)])
+      : h("span", title)
+    const summary = toHtml(
+      h("summary", [raw(icon), titleNode, raw(CHEVRON_ICON)]),
+      { allowDangerousHtml: true },
+    )
+
     if (isLabel) {
-      ctx.setProperty(first, "data", { hName: "summary" })
-      ctx.prependChild(first, {
-        type: "html",
-        value: `${icon}<span>${title}<span> (`,
-      })
-      ctx.appendChild(first, {
-        type: "html",
-        value: `)</span></span>${CHEVRON_ICON}`,
-      })
+      ctx.replaceNode(first, { type: "html", value: summary })
     } else {
-      const summary = toHtml(
-        h("summary", [raw(icon), h("span", title), raw(CHEVRON_ICON)]),
-        { allowDangerousHtml: true },
-      )
       ctx.prependChild(node, { type: "html", value: summary })
     }
 
     const closed = !!node.attributes && "closed" in node.attributes
 
-    ctx.setProperty(node, "data", {
+    ctx.setField(node, "data", {
       hName: "details",
       hProperties: {
         dataCallout: node.name,

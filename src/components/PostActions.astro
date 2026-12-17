@@ -8,39 +8,52 @@ type Post = CollectionEntry<"blog">
 type Props = { prev?: Post | undefined; next?: Post | undefined }
 
 const { prev, next } = Astro.props
+const prevLabel = prev ? `上一篇：${prev.data.title}` : "没有上一篇"
+const nextLabel = next ? `下一篇：${next.data.title}` : "没有下一篇"
 ---
 
-<post-actions>
+<div class="post-actions">
   <a
     href={prev && `/blog/${prev.id}`}
     data-icon-button
     data-dir="prev"
-    aria-label={prev && `Previous post: ${prev.data.title}`}
+    aria-label={prevLabel}
     aria-hidden={!prev || undefined}
     title={prev?.data.title}
   >
-    <ArrowLeft />
+    <ArrowLeft aria-hidden="true" />
+    <span class="sr-only">{prevLabel}</span>
   </a>
   <a
     href={next && `/blog/${next.id}`}
     data-icon-button
     data-dir="next"
-    aria-label={next && `Next post: ${next.data.title}`}
+    aria-label={nextLabel}
     aria-hidden={!next || undefined}
     title={next?.data.title}
   >
-    <ArrowRight />
+    <ArrowRight aria-hidden="true" />
+    <span class="sr-only">{nextLabel}</span>
   </a>
   <ScrollToTop />
-</post-actions>
+</div>
 
 <style>
-  post-actions {
+  .post-actions {
     display: contents;
 
     @media (width < 64rem) {
       display: none;
     }
+  }
+
+  .sr-only {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   a {

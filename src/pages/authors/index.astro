@@ -10,13 +10,21 @@ const authors = (await getCollection("authors")).sort((a, b) =>
 ---
 
 <Layout>
-  <MetaPage slot="head" title="Authors" />
+  <MetaPage slot="head" title="作者" />
+  <h1>作者</h1>
   <ul>
     {authors.map((author) => <AuthorCard author={author} />)}
   </ul>
 </Layout>
 
 <style>
+  h1 {
+    font-size: var(--step-2);
+    line-height: calc(var(--leading-offset) + 1em);
+    font-weight: var(--font-weight-medium);
+    margin-block-end: var(--space-m);
+  }
+
   ul {
     display: flex;
     flex-direction: column;

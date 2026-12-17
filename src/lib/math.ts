@@ -1,7 +1,13 @@
+import type { ElementContent } from "hast"
+import { toHtml } from "hast-util-to-html"
+import { h } from "hastscript"
 import { defineMdastPlugin } from "satteri"
 import temml from "temml"
 
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+const raw = (value: string): ElementContent =>
+  ({ type: "raw", value }) as unknown as ElementContent
 
 export const temmlMath = defineMdastPlugin({
   name: "temml-math",
@@ -24,7 +30,12 @@ export const temmlMath = defineMdastPlugin({
         displayMode: true,
         throwOnError: false,
       })
-      return { type: "html", value: `<math-display>${value}</math-display>` }
+      return {
+        type: "html",
+        value: toHtml(h("div", { dataMathDisplay: true }, raw(value)), {
+          allowDangerousHtml: true,
+        }),
+      }
     } catch (error) {
       ctx.report({
         message: `temml-math: failed on \`${node.value}\`: ${err(error)}`,

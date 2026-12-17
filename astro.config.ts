@@ -10,6 +10,7 @@ import { externalLinks } from "./src/lib/external-links"
 import { headingAnchors } from "./src/lib/heading-anchors"
 import { headingNamespace } from "./src/lib/heading-namespace"
 import { temmlMath } from "./src/lib/math"
+import { blogIdFromPath, isSubpost } from "./src/lib/utils"
 
 export default defineConfig({
   site: "https://www.issacc.top",
@@ -36,10 +37,11 @@ export default defineConfig({
   },
   integrations: [
     sitemap({
-      filter: (page) =>
-        !/\/blog\/[^/]+\/[^/]+\/?$/.test(page) &&
-        !/\/authors\/[^/]+\/?$/.test(page) &&
-        !page.includes("/tags/"),
+      filter: (page) => {
+        const blogId = blogIdFromPath(page)
+        if (blogId && isSubpost(blogId)) return false
+        return !/\/authors\/[^/]+\/?$/.test(page) && !page.includes("/tags/")
+      },
     }),
   ],
   markdown: {

@@ -1,37 +1,61 @@
 <script is:inline>
   ;(() => {
-    const navEntry = performance.getEntriesByType("navigation")[0]
-    const type = navEntry && "type" in navEntry ? navEntry.type : undefined
-    if (type && type !== "navigate") return
-    if (location.hash) return
-    let pathname = location.pathname.replace(/\/+$/, "")
-    try {
-      pathname = decodeURIComponent(pathname)
-    } catch {}
-    document
-      .querySelector(`article[data-embedded][data-url="${pathname}"]`)
-      ?.scrollIntoView({ behavior: "instant" })
+    /** @param {string} value */
+    const normalize = (value) => {
+      try {
+        return decodeURIComponent(value).replace(/\/+$/, "")
+      } catch {
+        return value.replace(/\/+$/, "")
+      }
+    }
+
+    /** @param {Set<string>} urls */
+    const disableSeriesPrefetch = (urls) => {
+      for (const link of document.querySelectorAll("a[href]")) {
+        const href = link.getAttribute("href")
+        if (!href || href.startsWith("#")) continue
+        try {
+          const parsed = new URL(href, location.href)
+          if (
+            parsed.origin === location.origin &&
+            !parsed.search &&
+            urls.has(normalize(parsed.pathname))
+          ) {
+            link.setAttribute("data-astro-prefetch", "false")
+          }
+        } catch {}
+      }
+    }
+
+    const scrollToCurrentEmbedded = () => {
+      const navEntry = performance.getEntriesByType("navigation")[0]
+      const type = navEntry && "type" in navEntry ? navEntry.type : undefined
+      if ((type && type !== "navigate") || location.hash) return
+      const pathname = normalize(location.pathname)
+      document
+        .querySelector(
+          `article[data-embedded][data-url="${CSS.escape(pathname)}"]`,
+        )
+        ?.scrollIntoView({ behavior: "instant" })
+    }
+
+    /** @type {Set<string>} */
+    const urls = new Set()
+    for (const el of document.querySelectorAll("article[data-url]")) {
+      const url = el.getAttribute("data-url")
+      if (url) urls.add(url)
+    }
+    disableSeriesPrefetch(urls)
+    scrollToCurrentEmbedded()
   })()
 </script>
 
 <script>
-  import { hashId, normalizePath } from "@/lib/utils"
+  import { hashId, normalizePath, onScrollRaf } from "@/lib/utils"
 
   const articles = [
     ...document.querySelectorAll<HTMLElement>("article[data-url]"),
   ]
-
-  const list = document.querySelector("page-nav nav ul ul")
-  const parentLink = list?.querySelector("a")
-  let crumb = list?.querySelector<HTMLElement>('li[data-depth="1"]')
-  if (list && !crumb) {
-    crumb = document.createElement("li")
-    crumb.dataset.depth = "1"
-    crumb.hidden = true
-    crumb.append(document.createElement("a"))
-    list.append(crumb)
-  }
-  const crumbLink = crumb?.querySelector("a")
 
   const hashTarget = (hash: string) => {
     try {
@@ -45,34 +69,26 @@
     if (link.getAttribute("href")?.startsWith("#")) return hashTarget(link.hash)
     if (link.origin !== location.origin || link.search) return null
     const article = articles.find(
-      (article) => article.dataset.url === normalizePath(link.pathname),
+      (item) => item.dataset.url === normalizePath(link.pathname),
     )
     if (!article) return null
     return link.hash ? (hashTarget(link.hash) ?? article) : article
   }
 
-  const syncCrumb = (article: HTMLElement) => {
-    if (!crumb || !crumbLink || !parentLink) return
-    if (article === articles[0]) {
-      crumb.hidden = true
-      crumbLink.removeAttribute("aria-current")
-      parentLink.setAttribute("aria-current", "page")
-    } else {
-      crumb.hidden = false
-      crumbLink.href = article.dataset.url ?? ""
-      crumbLink.textContent =
-        article.querySelector("header h1")?.textContent ?? ""
-      crumbLink.setAttribute("aria-current", "page")
-      parentLink.removeAttribute("aria-current")
-    }
-  }
-
   const sync = (article: HTMLElement, hash = "") => {
-    const { url, title } = article.dataset
+    const { url, title, crumbLabel } = article.dataset
     if (!url) return
     history.replaceState(history.state, "", url + hash)
     if (title) document.title = title
-    syncCrumb(article)
+    document.dispatchEvent(
+      new CustomEvent("blog:series-change", {
+        detail: {
+          url,
+          label: crumbLabel ?? "",
+          isRoot: article === articles[0],
+        },
+      }),
+    )
   }
 
   document.addEventListener("click", (event) => {
@@ -81,16 +97,19 @@
       event.metaKey ||
       event.ctrlKey ||
       event.shiftKey ||
-      event.altKey
-    )
+      event.altKey ||
+      !(event.target instanceof Element)
+    ) {
       return
-    const link = (event.target as Element).closest?.("a[href]")
+    }
+    const link = event.target.closest("a[href]")
     if (
       !(link instanceof HTMLAnchorElement) ||
       link.target ||
       link.hasAttribute("download")
-    )
+    ) {
       return
+    }
     const target = localTarget(link)
     const article = target?.closest<HTMLElement>("article[data-url]")
     if (!target || !article) return
@@ -130,6 +149,6 @@
     sync(current, hash)
   }
 
-  addEventListener("scroll", update, { passive: true })
+  onScrollRaf(update)
   update()
 </script>

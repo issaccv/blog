@@ -115,6 +115,39 @@ describe("markdown pipeline integration", () => {
     assert.ok(code.includes(":plain"))
   })
 
+  it("escapes special characters in custom callout labels via hastscript", async () => {
+    const fixture = [
+      ":::tip[<script>alert(1)</script> & label]",
+      "Tip body",
+      ":::",
+      "",
+      ":::note[A & B <tag>]",
+      "Note body",
+      ":::",
+    ].join("\n")
+
+    const { code } = await processor.render(fixture)
+
+    assert.equal(
+      code.includes("<script>"),
+      false,
+      "Unescaped <script> tag must not appear in callout summary",
+    )
+    assert.equal(
+      code.includes("<tag>"),
+      false,
+      "Unescaped <tag> must not appear in callout summary",
+    )
+    assert.match(
+      code,
+      /<span>Tip<span> \((?:&#x3C;|&lt;)script>alert\(1\)(?:&#x3C;|&lt;)\/script> (?:&#x26;|&amp;) label\)<\/span><\/span>/,
+    )
+    assert.match(
+      code,
+      /<span>Note<span> \(A (?:&#x26;|&amp;) B (?:&#x3C;|&lt;)tag>\)<\/span><\/span>/,
+    )
+  })
+
   it("highlights inline code and block code with shell line numbers hidden", async () => {
     const fixture = [
       "Inline TS `const total = 42{:ts}` and scope `return{:.keyword}` and plain `plainCode`.",
@@ -183,7 +216,12 @@ describe("markdown pipeline integration", () => {
     const { code } = await processor.render(fixture)
 
     assert.match(code, /<math>[\s\S]*?<mi>E<\/mi>[\s\S]*?<\/math>/)
-    assert.match(code, /<math-display><math[^>]*display="block"/)
+    assert.match(code, /<div data-math-display><math[^>]*display="block"/)
+    assert.equal(
+      code.includes("<math-display"),
+      false,
+      "Legacy <math-display> tag should not appear",
+    )
     assert.ok(
       code.includes("($25/y)"),
       "Currency expression ($25/y) should remain plain text",
@@ -204,7 +242,7 @@ describe("markdown pipeline integration", () => {
 
   it("adds target and rel to external links and generates unique heading anchor IDs", async () => {
     const fixture = [
-      "Visit [Astro](https://astro.build) or read [Blog](/blog).",
+      "Visit [Astro](https://astro.build), [HTTP](http://example.com), [Email](mailto:hi@example.com), [Section](#中文标题), or read [Blog](/blog).",
       "",
       "## 中文标题",
       "",
@@ -219,21 +257,52 @@ describe("markdown pipeline integration", () => {
       code,
       /<a href="https:\/\/astro\.build" target="_blank" rel="nofollow noreferrer noopener">Astro<\/a>/,
     )
+    assert.match(
+      code,
+      /<a href="http:\/\/example\.com" target="_blank" rel="nofollow noreferrer noopener">HTTP<\/a>/,
+    )
+    assert.match(code, /<a href="mailto:hi@example\.com">Email<\/a>/)
+    assert.doesNotMatch(
+      code,
+      /<a href="mailto:hi@example\.com"[^>]*target="_blank"/,
+    )
+    assert.match(
+      code,
+      /<a href="#%E4%B8%AD%E6%96%87%E6%A0%87%E9%A2%98">Section<\/a>/,
+    )
+    assert.doesNotMatch(
+      code,
+      /<a href="#%E4%B8%AD%E6%96%87%E6%A0%87%E9%A2%98"[^>]*target="_blank"/,
+    )
     assert.match(code, /<a href="\/blog">Blog<\/a>/)
     assert.doesNotMatch(code, /<a href="\/blog"[^>]*target="_blank"/)
 
     assert.match(
       code,
-      /<h2 id="中文标题">中文标题<a data-heading-anchor="" href="#中文标题"/,
+      /<h2 id="中文标题">中文标题<a data-heading-anchor="" href="#中文标题" aria-label="本节链接"><\/a><\/h2>/,
     )
     assert.match(
       code,
-      /<h2 id="重复标题">重复标题<a data-heading-anchor="" href="#重复标题"/,
+      /<h2 id="重复标题">重复标题<a data-heading-anchor="" href="#重复标题" aria-label="本节链接"><\/a><\/h2>/,
     )
     assert.match(
       code,
-      /<h3 id="重复标题-1">重复标题<a data-heading-anchor="" href="#重复标题-1"/,
+      /<h3 id="重复标题-1">重复标题<a data-heading-anchor="" href="#重复标题-1" aria-label="本节链接"><\/a><\/h3>/,
     )
+
+    const anchorTags = code.match(/<a data-heading-anchor=""[^>]*>/g) ?? []
+    assert.equal(anchorTags.length, 3, "Expected 3 heading anchor tags")
+    for (const anchorTag of anchorTags) {
+      assert.equal(
+        anchorTag.includes('tabindex="-1"'),
+        false,
+        `Heading anchor must not set tabindex="-1": ${anchorTag}`,
+      )
+      assert.ok(
+        anchorTag.includes('aria-label="本节链接"'),
+        `Heading anchor must include localized aria-label: ${anchorTag}`,
+      )
+    }
 
     const subpostFixture = "## 子文章标题\n\n## 子文章标题"
     const subpostResult = await processor.render(subpostFixture, {
@@ -241,5 +310,50 @@ describe("markdown pipeline integration", () => {
     })
     assert.match(subpostResult.code, /<h2 id="part1-子文章标题">/)
     assert.match(subpostResult.code, /<h2 id="part1-子文章标题-1">/)
+  })
+
+  it("resets GithubSlugger across consecutive document renders", async () => {
+    const doc = "## 相同标题"
+    const first = await processor.render(doc)
+    const second = await processor.render(doc)
+
+    assert.match(first.code, /<h2 id="相同标题">/)
+    assert.match(second.code, /<h2 id="相同标题">/)
+    assert.doesNotMatch(second.code, /id="相同标题-1"/)
+
+    const firstSub = await processor.render(doc, {
+      fileURL: new URL("file:///repo/src/content/blog/series-a/part1.md"),
+    })
+    const secondSub = await processor.render(doc, {
+      fileURL: new URL("file:///repo/src/content/blog/series-b/part1.md"),
+    })
+    const rootIndex = await processor.render(doc, {
+      fileURL: new URL("file:///repo/src/content/blog/series-b/index.md"),
+    })
+
+    assert.match(firstSub.code, /<h2 id="part1-相同标题">/)
+    assert.match(secondSub.code, /<h2 id="part1-相同标题">/)
+    assert.doesNotMatch(secondSub.code, /id="part1-相同标题-1"/)
+    assert.match(rootIndex.code, /<h2 id="相同标题">/)
+    assert.doesNotMatch(rootIndex.code, /id="index-相同标题"/)
+  })
+
+  it("deduplicates h1/h2 heading IDs and avoids #main collision", async () => {
+    const fixture = ["# 标题", "", "## 标题", "", "## main"].join("\n")
+    const { code } = await processor.render(fixture)
+
+    assert.match(code, /<h1 id="标题">标题<\/h1>/)
+    const h1Blocks = code.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/g) ?? []
+    assert.equal(h1Blocks.length, 1)
+    assert.equal(h1Blocks[0]?.includes("data-heading-anchor"), false)
+    assert.match(
+      code,
+      /<h2 id="标题-1">标题<a data-heading-anchor="" href="#标题-1" aria-label="本节链接"><\/a><\/h2>/,
+    )
+    assert.match(
+      code,
+      /<h2 id="main-1">main<a data-heading-anchor="" href="#main-1" aria-label="本节链接"><\/a><\/h2>/,
+    )
+    assert.doesNotMatch(code, /<h2 id="main">/)
   })
 })
