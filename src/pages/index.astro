@@ -1,53 +1,75 @@
 ---
-import BlogCard from '@/components/BlogCard.astro'
-import Link from '@/components/Link.astro'
-import PageHead from '@/components/PageHead.astro'
-import { buttonVariants } from '@/components/ui/button'
-import { SITE } from '@/consts'
-import Layout from '@/layouts/Layout.astro'
-import { getRecentPosts } from '@/lib/data-utils'
+import BlogCard from "@/components/BlogCard.astro"
+import MetaPage from "@/components/MetaPage.astro"
+import { SITE } from "@/consts"
+import Layout from "@/layouts/Layout.astro"
+import { getPosts } from "@/lib/content"
 
-const blog = await getRecentPosts(SITE.featuredPostCount)
+const posts = (await getPosts()).slice(0, SITE.featuredPostCount)
 ---
 
-<Layout class="max-w-3xl">
-  <PageHead slot="head" title="Home" />
-  <section class="rounded-lg border">
-    <div class="flex flex-col space-y-1.5 p-6">
-      <h3 class="text-3xl leading-none font-medium">Issacc Blog</h3>
-      <!-- <p class="text-muted-foreground text-sm">
-        /ˈer(y)əˌdīt/ &bull; <span class="font-medium">adjective</span>
-      </p> -->
-    </div>
-    <div class="p-6 pt-0">
-      <p class="text-muted-foreground mb-2 text-sm">
-        Welcome! This is my personal blog where I share my thoughts,
-        experiences, and insights on various topics including AI, Python and
-        Homelab.
-      </p>
-    </div>
+<Layout>
+  <MetaPage slot="head" />
+  <section class="intro">
+    <h1>Issacc Blog</h1>
+    <p>
+      Welcome! This is my personal blog where I share my thoughts, experiences,
+      and insights on various topics including AI, Python and Homelab.
+    </p>
   </section>
-  <section class="flex flex-col gap-y-4">
-    <h2 class="text-2xl font-medium">Latest posts</h2>
-    <ul class="flex flex-col gap-y-4">
-      {
-        blog.map((post) => (
-          <li>
-            <BlogCard entry={post} />
-          </li>
-        ))
-      }
+  <hr>
+  <section class="latest">
+    <h2>Latest posts</h2>
+    <ul>
+      {posts.map((post) => <BlogCard post={post} />)}
     </ul>
-    <div class="flex justify-center">
-      <Link
-        href="/blog"
-        class={buttonVariants({ variant: 'ghost' }) + ' group'}
-      >
-        See all posts <span
-          class="ml-1.5 transition-transform group-hover:translate-x-1"
-          >&rarr;</span
-        >
-      </Link>
-    </div>
+    <p class="see-all">
+      <a href="/blog">See all posts &rarr;</a>
+    </p>
   </section>
 </Layout>
+
+<style>
+  .intro {
+    font-size: var(--step-0);
+    color: var(--muted-foreground);
+
+    @media (width >= 64rem) {
+      margin-block-start: -0.2em;
+    }
+
+    h1 {
+      font-size: var(--step-2);
+      line-height: calc(var(--leading-offset) + 1em);
+      font-weight: var(--font-weight-medium);
+      color: var(--foreground);
+      margin-block-end: var(--space-2xs);
+    }
+  }
+
+  hr {
+    margin-block: var(--space-m);
+    border-block-start: 2px solid var(--border);
+  }
+
+  .latest {
+    h2 {
+      font-size: var(--step-1);
+      font-weight: var(--font-weight-medium);
+      color: var(--foreground);
+      margin-block-end: var(--space-s);
+    }
+
+    ul {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-m);
+    }
+
+    .see-all {
+      margin-block-start: var(--space-m);
+      font-size: var(--step--1);
+      color: var(--muted-foreground);
+    }
+  }
+</style>

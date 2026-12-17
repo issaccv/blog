@@ -1,0 +1,5 @@
+/fonts/lxgw-wenkai/*.woff2
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/lxgw-wenkai/result.css
+  Cache-Control: public, max-age=3600, must-revalidate
