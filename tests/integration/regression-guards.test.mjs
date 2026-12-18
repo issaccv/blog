@@ -259,6 +259,133 @@ function assertAvatarAndSocialLinks(html, relPath) {
 }
 
 /**
+ * @param {string} linkTag
+ * @returns {boolean}
+ */
+function isNonBlockingStylesheetLink(linkTag) {
+  const isPrintSwap =
+    /\brel="stylesheet"/.test(linkTag) &&
+    /\bmedia="print"/.test(linkTag) &&
+    /\bonload="[^"]*media\s*=\s*['"]all['"][^"]*"/.test(linkTag)
+  const isPreloadSwap =
+    /\brel="preload"/.test(linkTag) &&
+    /\bas="style"/.test(linkTag) &&
+    /\bonload="[^"]*rel\s*=\s*['"]stylesheet['"][^"]*"/.test(linkTag)
+  return isPrintSwap || isPreloadSwap
+}
+
+/**
+ * @param {string} html
+ * @param {string} relPath
+ */
+function assertNonBlockingLxgwFontCss(html, relPath) {
+  const htmlWithoutNoscript = html.replace(
+    /<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi,
+    "",
+  )
+  const asyncLinks =
+    htmlWithoutNoscript.match(
+      /<link\b[^>]*\bhref="\/fonts\/lxgw-wenkai\/result\.css"[^>]*>/gi,
+    ) ?? []
+  assert.ok(
+    asyncLinks.length > 0,
+    `Expected non-blocking /fonts/lxgw-wenkai/result.css <link> in ${relPath}`,
+  )
+  for (const linkTag of asyncLinks) {
+    assert.ok(
+      isNonBlockingStylesheetLink(linkTag),
+      `Blocking /fonts/lxgw-wenkai/result.css <link> found outside <noscript> in ${relPath}: ${linkTag}`,
+    )
+  }
+
+  const noscriptBlocks =
+    html.match(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi) ?? []
+  const hasNoscriptFallback = noscriptBlocks.some((block) =>
+    /<link\b(?=[^>]*\brel="stylesheet")(?=[^>]*\bhref="\/fonts\/lxgw-wenkai\/result\.css")(?!.*\bmedia="print")[^>]*>/i.test(
+      block,
+    ),
+  )
+  assert.ok(
+    hasNoscriptFallback,
+    `Expected <noscript> stylesheet fallback for /fonts/lxgw-wenkai/result.css in ${relPath}`,
+  )
+}
+
+/**
+ * @param {string} imgTag
+ * @param {string} relPath
+ */
+function assertOptimizedLocalAvatar(imgTag, relPath) {
+  assertAvatarImgAttrs(imgTag, relPath)
+  assert.match(
+    imgTag,
+    /\bsrc="\/_astro\/[^"]+"/,
+    `Avatar <img> in ${relPath} must use Astro-optimized /_astro/ src: ${imgTag}`,
+  )
+  assert.match(
+    imgTag,
+    /\bsrcset="\/_astro\/[^"]+ 1x,\s*\/_astro\/[^"]+ 2x"/,
+    `Avatar <img> in ${relPath} must provide 1x/2x /_astro/ srcset: ${imgTag}`,
+  )
+  assert.doesNotMatch(
+    imgTag,
+    /gravatar\.com/i,
+    `Avatar <img> in ${relPath} must not reference gravatar.com: ${imgTag}`,
+  )
+}
+
+/**
+ * @param {string} html
+ * @param {string} relPath
+ * @returns {number}
+ */
+function assertPostMetaAvatars(html, relPath) {
+  const avatarBlocks =
+    html.match(/<div\b[^>]*\bdata-author-avatars\b[^>]*>[\s\S]*?<\/div>/g) ?? []
+  let count = 0
+  for (const block of avatarBlocks) {
+    const imgs = block.match(/<img\b[^>]*>/g) ?? []
+    assert.ok(imgs.length > 0, `Expected avatar <img> in ${relPath}`)
+    for (const img of imgs) {
+      assertOptimizedLocalAvatar(img, relPath)
+      assert.match(
+        img,
+        /\bwidth="18"/,
+        `PostMeta avatar in ${relPath} must declare width="18": ${img}`,
+      )
+      assert.match(
+        img,
+        /\bheight="18"/,
+        `PostMeta avatar in ${relPath} must declare height="18": ${img}`,
+      )
+      count += 1
+    }
+  }
+  return count
+}
+
+/**
+ * @param {string} html
+ * @param {string} relPath
+ * @returns {number}
+ */
+function assertAuthorCardAvatars(html, relPath) {
+  if (!relPath.startsWith("authors/")) return 0
+  const allImgs = html.match(/<img\b[^>]*>/g) ?? []
+  const authorAvatars = allImgs.filter(
+    (img) => /\bwidth="64"/.test(img) && /\bheight="64"/.test(img),
+  )
+  assert.ok(
+    authorAvatars.length > 0,
+    `Expected 64x64 author avatar <img> in ${relPath}`,
+  )
+  for (const img of authorAvatars) {
+    assertOptimizedLocalAvatar(img, relPath)
+  }
+  return authorAvatars.length
+}
+
+/**
  * @param {string} imgTag
  * @param {string} relPath
  */
@@ -743,5 +870,37 @@ describe("regression guards", () => {
       assertZhCnLocalization(html, relPath)
       assertUniqueDocumentIds(html, relPath)
     }
+  })
+
+  it("loads lxgw-wenkai CSS non-blockingly and serves localized Astro-optimized author avatars", async () => {
+    assertDistExists()
+    const htmlFiles = await collectFiles(DIST_DIR, [".html"])
+    assert.ok(htmlFiles.length > 0, "Expected generated HTML files in dist/")
+
+    let postMetaAvatarCount = 0
+    let authorCardAvatarCount = 0
+
+    for (const htmlFile of htmlFiles) {
+      const relPath = htmlFile.slice(DIST_DIR.length + 1).replaceAll("\\", "/")
+      const html = await readFile(htmlFile, "utf8")
+
+      assertNonBlockingLxgwFontCss(html, relPath)
+      assert.doesNotMatch(
+        html,
+        /https?:\/\/(?:www\.)?gravatar\.com\/avatar\//i,
+        `Unexpected external gravatar.com avatar URL in ${relPath}`,
+      )
+      postMetaAvatarCount += assertPostMetaAvatars(html, relPath)
+      authorCardAvatarCount += assertAuthorCardAvatars(html, relPath)
+    }
+
+    assert.ok(
+      postMetaAvatarCount > 0,
+      "Expected at least one verified PostMeta avatar across built pages",
+    )
+    assert.ok(
+      authorCardAvatarCount > 0,
+      "Expected at least one verified AuthorCard avatar across built pages",
+    )
   })
 })

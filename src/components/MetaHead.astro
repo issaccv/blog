@@ -61,7 +61,15 @@ import { SITE } from "@/consts"
     type="font/woff2"
     crossorigin
   >
-  <link rel="stylesheet" href="/fonts/lxgw-wenkai/result.css">
+  <link
+    rel="stylesheet"
+    href="/fonts/lxgw-wenkai/result.css"
+    media="print"
+    onload={"this.onload=null;this.media='all'"}
+  >
+  <noscript>
+    <link rel="stylesheet" href="/fonts/lxgw-wenkai/result.css">
+  </noscript>
 
   <script is:inline>
     try {

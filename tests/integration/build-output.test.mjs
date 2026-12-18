@@ -321,9 +321,15 @@ describe("build output integration", () => {
       indexHtml,
       /<link[^>]*rel="preload"[^>]*href="[^"]*MapleMono[^"]*\.woff2"[^>]*>/,
     )
-    assert.ok(
-      indexHtml.includes("/fonts/lxgw-wenkai/result.css"),
-      "index.html should load /fonts/lxgw-wenkai/result.css",
+    assert.match(
+      indexHtml,
+      /<link\b(?=[^>]*\brel="stylesheet")(?=[^>]*\bhref="\/fonts\/lxgw-wenkai\/result\.css")(?=[^>]*\bmedia="print")(?=[^>]*\bonload=")[^>]*>/,
+      "index.html should load /fonts/lxgw-wenkai/result.css non-blockingly",
+    )
+    assert.match(
+      indexHtml,
+      /<noscript>\s*<link\b(?=[^>]*\brel="stylesheet")(?=[^>]*\bhref="\/fonts\/lxgw-wenkai\/result\.css")[^>]*>\s*<\/noscript>/,
+      "index.html should provide a <noscript> fallback for /fonts/lxgw-wenkai/result.css",
     )
 
     const latestSectionMatch = indexHtml.match(
