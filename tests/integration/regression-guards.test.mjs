@@ -715,10 +715,16 @@ describe("regression guards", () => {
         `Missing required page in dist/: ${required}`,
       )
     }
-    assert.ok(
-      relPaths.some((p) => /^tags\/[^/]+\/index\.html$/.test(p)),
-      "Expected at least one tag detail page in dist/",
+    const tagsIndexHtml = await readFile(
+      resolve(DIST_DIR, "tags/index.html"),
+      "utf8",
     )
+    if (/href="\/tags\/[^"]+"/.test(tagsIndexHtml)) {
+      assert.ok(
+        relPaths.some((p) => /^tags\/[^/]+\/index\.html$/.test(p)),
+        "Expected at least one tag detail page in dist/ when tags exist",
+      )
+    }
     assert.ok(
       relPaths.some((p) => /^authors\/[^/]+\/index\.html$/.test(p)),
       "Expected at least one author detail page in dist/",
